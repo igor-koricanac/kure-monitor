@@ -132,6 +132,17 @@ backend:
   tolerations: []
   affinity: {}
 
+  # Additional pod annotations (e.g. HashiCorp Vault Agent Injector)
+  podAnnotations: {}
+    # vault.hashicorp.com/agent-inject: "true"
+    # vault.hashicorp.com/role: "kure-backend"
+    # vault.hashicorp.com/agent-inject-secret-kure: "secret/data/kure"
+
+  # Extra environment variables (supports value or valueFrom.secretKeyRef / configMapKeyRef)
+  extraEnv: []
+  # Extra envFrom sources (secretRef / configMapRef)
+  extraEnvFrom: []
+
   # RBAC settings for pod logs access
   rbac:
     create: true
@@ -222,6 +233,8 @@ postgresql:
   database: kure
   username: kure
   password: "kure-password-change-me"  # Change this in production!
+  existingSecret: ""                   # Optional existing Secret containing the DB password
+  existingSecretPasswordKey: "password"  # Key inside existingSecret
 
   # Internal PostgreSQL deployment settings (ignored if external: true)
   image:
@@ -252,16 +265,85 @@ postgresql:
 # Security settings
 security:
   encryptionKey: ""  # Fernet key for API key encryption (auto-generated if empty)
+  existingSecret: ""  # Optional existing Secret containing the Fernet encryption key
+  existingSecretKey: "encryption-key"
+
+# Auth bootstrap secret override (SERVICE_TOKEN & SESSION_SECRET)
+auth:
+  existingSecret: ""  # Optional existing Secret overriding <release>-bootstrap
+  serviceTokenKey: "service-token"
+  sessionSecretKey: "session-secret"
+
+# Mirror pod testing settings
+mirrorPod:
+  ttlSeconds: ""  # Optional override (30-3600; default 180)
 
 # Audit log configuration
 auditLog:
   retentionDays: 90  # Default number of days to retain audit logs in PostgreSQL (can also be updated in Admin UI)
 
-# Outbound LLM TLS / Corporate Proxy CA configuration
+# Outbound LLM TLS / Corporate Proxy CA & declarative provider bootstrap
 llm:
   insecureSkipTlsVerify: false  # Set to true to disable TLS cert validation globally for outbound LLM calls
   caBundleSecretName: ""        # Optional Kubernetes Secret containing a custom / corporate proxy Root CA PEM
   caBundleKey: "ca.crt"         # Key inside caBundleSecretName (mounted at /etc/kure/certs/ca.crt)
+  # Optional custom AI instructions (plain string OR { valueFrom: { configMapKeyRef: { name, key } } })
+  customInstructions: ""
+  # Optional declarative LLM providers seeded on startup.
+  # Both apiKey and proxyUrl accept either a plain string OR { valueFrom: { secretKeyRef: { name, key } } }.
+  providers: []
+    # - name: "GitHub Copilot"
+    #   provider: "copilot"
+    #   model: "gpt-4.1"
+    #   baseUrl: "https://api.githubcopilot.com"
+    #   isDefault: true
+    #   tlsVerify: false
+    #   apiKey:
+    #     valueFrom:
+    #       secretKeyRef:
+    #         name: kure-llm-secrets
+    #         key: copilot-token
+    #   proxyUrl:
+    #     valueFrom:
+    #       secretKeyRef:
+    #         name: kure-llm-secrets
+    #         key: proxy-url
+
+# Declarative Notifications & ChatOps (Slack / Microsoft Teams).
+# All sensitive fields (webhookUrl, botToken, signingSecret, appPassword) accept either
+# a plain string OR { valueFrom: { secretKeyRef: { name, key } } }.
+notifications:
+  slack:
+    enabled: false
+    webhookUrl: ""
+    botToken: ""
+    signingSecret: ""
+    channel: ""
+  teams:
+    enabled: false
+    webhookUrl: ""
+    appId: ""
+    appPassword: ""
+
+# Declarative Suppressions (seeded idempotently on startup)
+suppressions:
+  excludedNamespaces: []   # e.g. ["kube-system", "kube-public"]
+  excludedPods: []         # e.g. ["debug-*"]
+  excludedRules: []        # e.g. ["Container runs as root"]
+  trustedRegistries: []    # e.g. ["registry.corp.local"]
+
+# Declarative RBAC Teams (seeded idempotently on startup)
+teams: []
+  # - name: "Platform SRE"
+  #   description: "Production namespace owners"
+  #   accessLevel: "write"
+  #   allNamespaces: false
+  #   namespaces: ["production"]
+  #   tabs: ["pod_monitoring", "security_scanner", "diagram", "ai_advice"]
+
+# Declarative AI Advice detector toggles (map of detector_id: true|false)
+advice:
+  detectors: {}
 
 # Keycloak SSO configuration
 keycloak:

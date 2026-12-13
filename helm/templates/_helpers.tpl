@@ -49,3 +49,16 @@ Selector labels
 app.kubernetes.io/name: {{ include "kure.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
+
+{{/*
+Render an env var entry that accepts either a plain scalar or a map containing valueFrom (secretKeyRef / configMapKeyRef).
+Usage: {{ include "kure.envItem" (dict "name" "MY_VAR" "val" .Values.myField) | nindent 8 }}
+*/}}
+{{- define "kure.envItem" -}}
+- name: {{ .name }}
+{{- if kindIs "map" .val }}
+{{- toYaml .val | nindent 2 }}
+{{- else }}
+  value: {{ .val | quote }}
+{{- end }}
+{{- end }}

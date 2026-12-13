@@ -58,6 +58,9 @@ def create_app() -> FastAPI:
         await get_session_secret(db)
         await get_service_token(db)
         logger.info("Auth bootstrap complete (session secret + service token ready)")
+        # Apply optional Helm-configured bootstrap settings (LLMs, notifications, suppressions, teams, etc.)
+        from services.helm_bootstrap import apply_helm_bootstrap
+        await apply_helm_bootstrap(db, detector_settings=detector_settings)
         # Initialize solution engine (loads LLM config from db or env)
         await solution_engine.initialize()
         logger.info("Solution engine initialized")

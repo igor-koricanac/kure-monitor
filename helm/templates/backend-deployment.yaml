@@ -17,6 +17,9 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "{{ .Values.backend.service.targetPort }}"
         prometheus.io/path: "/metrics"
+        {{- with .Values.backend.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       labels:
         {{- include "kure.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: backend
@@ -65,19 +68,33 @@ spec:
         - name: PYTHONUNBUFFERED
           value: "1"
         # Database configuration - PostgreSQL only
+        {{- if .Values.postgresql.existingSecret }}
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.postgresql.existingSecret }}
+              key: {{ .Values.postgresql.existingSecretPasswordKey | default "password" }}
+        - name: DATABASE_URL
+          value: "postgresql://{{ .Values.postgresql.username }}:$(POSTGRES_PASSWORD)@{{ if .Values.postgresql.external }}{{ .Values.postgresql.host }}{{ else }}{{ include "kure.fullname" . }}-postgresql{{ end }}:{{ .Values.postgresql.port }}/{{ .Values.postgresql.database }}"
+        {{- else }}
         - name: DATABASE_URL
           value: "postgresql://{{ .Values.postgresql.username }}:{{ .Values.postgresql.password }}@{{ if .Values.postgresql.external }}{{ .Values.postgresql.host }}{{ else }}{{ include "kure.fullname" . }}-postgresql{{ end }}:{{ .Values.postgresql.port }}/{{ .Values.postgresql.database }}"
+        {{- end }}
         - name: ENCRYPTION_KEY
           valueFrom:
             secretKeyRef:
-              name: {{ include "kure.fullname" . }}-encryption
-              key: encryption-key
+              name: {{ (.Values.security).existingSecret | default (printf "%s-encryption" (include "kure.fullname" .)) }}
+              key: {{ (.Values.security).existingSecretKey | default "encryption-key" }}
         - name: FAILURE_LOGS_ENABLED
           value: "{{ .Values.agent.failureLogs.enabled }}"
         - name: FAILURE_LOGS_MAX_LINES
           value: "{{ .Values.agent.failureLogs.maxLines }}"
         - name: AUDIT_LOG_RETENTION_DAYS
           value: "{{ (.Values.auditLog).retentionDays | default 90 }}"
+        {{- if (.Values.mirrorPod).ttlSeconds }}
+        - name: MIRROR_POD_TTL_SECONDS
+          value: {{ .Values.mirrorPod.ttlSeconds | quote }}
+        {{- end }}
         - name: FEATURE_POD_MONITORING
           value: "{{ .Values.features.podMonitoring }}"
         - name: FEATURE_SECURITY_SCAN
@@ -89,39 +106,32 @@ spec:
         - name: SERVICE_TOKEN
           valueFrom:
             secretKeyRef:
-              name: {{ include "kure.fullname" . }}-bootstrap
-              key: service-token
+              name: {{ (.Values.auth).existingSecret | default (printf "%s-bootstrap" (include "kure.fullname" .)) }}
+              key: {{ (.Values.auth).serviceTokenKey | default "service-token" }}
         - name: SESSION_SECRET
           valueFrom:
             secretKeyRef:
-              name: {{ include "kure.fullname" . }}-bootstrap
-              key: session-secret
+              name: {{ (.Values.auth).existingSecret | default (printf "%s-bootstrap" (include "kure.fullname" .)) }}
+              key: {{ (.Values.auth).sessionSecretKey | default "session-secret" }}
         {{- if and .Values.keycloak .Values.keycloak.enabled }}
         - name: KEYCLOAK_ENABLED
           value: "true"
-        - name: KEYCLOAK_SERVER_URL
-          value: {{ .Values.keycloak.serverUrl | quote }}
-        - name: KEYCLOAK_REALM
-          value: {{ .Values.keycloak.realm | quote }}
-        - name: KEYCLOAK_CLIENT_ID
-          value: {{ .Values.keycloak.clientId | quote }}
+        {{- include "kure.envItem" (dict "name" "KEYCLOAK_SERVER_URL" "val" .Values.keycloak.serverUrl) | nindent 8 }}
+        {{- include "kure.envItem" (dict "name" "KEYCLOAK_REALM" "val" .Values.keycloak.realm) | nindent 8 }}
+        {{- include "kure.envItem" (dict "name" "KEYCLOAK_CLIENT_ID" "val" .Values.keycloak.clientId) | nindent 8 }}
+        {{- if .Values.keycloak.existingSecret }}
         - name: KEYCLOAK_CLIENT_SECRET
-          {{- if .Values.keycloak.existingSecret }}
           valueFrom:
             secretKeyRef:
               name: {{ .Values.keycloak.existingSecret }}
               key: {{ .Values.keycloak.existingSecretKey | default "client-secret" }}
-          {{- else }}
-          value: {{ .Values.keycloak.clientSecret | quote }}
-          {{- end }}
-        - name: KEYCLOAK_ADMIN_ROLE
-          value: {{ .Values.keycloak.adminRole | default "kure-admin" | quote }}
-        - name: KEYCLOAK_ADMIN_GROUP
-          value: {{ .Values.keycloak.adminGroup | default "" | quote }}
-        - name: KEYCLOAK_ALLOWED_GROUPS
-          value: {{ .Values.keycloak.allowedGroups | default "" | quote }}
-        - name: KEYCLOAK_SCOPES
-          value: {{ .Values.keycloak.scopes | default "openid profile email" | quote }}
+        {{- else }}
+        {{- include "kure.envItem" (dict "name" "KEYCLOAK_CLIENT_SECRET" "val" .Values.keycloak.clientSecret) | nindent 8 }}
+        {{- end }}
+        {{- include "kure.envItem" (dict "name" "KEYCLOAK_ADMIN_ROLE" "val" (.Values.keycloak.adminRole | default "kure-admin")) | nindent 8 }}
+        {{- include "kure.envItem" (dict "name" "KEYCLOAK_ADMIN_GROUP" "val" (.Values.keycloak.adminGroup | default "")) | nindent 8 }}
+        {{- include "kure.envItem" (dict "name" "KEYCLOAK_ALLOWED_GROUPS" "val" (.Values.keycloak.allowedGroups | default "")) | nindent 8 }}
+        {{- include "kure.envItem" (dict "name" "KEYCLOAK_SCOPES" "val" (.Values.keycloak.scopes | default "openid profile email")) | nindent 8 }}
         - name: KEYCLOAK_INSECURE_SKIP_TLS_VERIFY
           value: {{ .Values.keycloak.insecureSkipTlsVerify | default false | quote }}
         {{- end }}
@@ -136,6 +146,72 @@ spec:
           value: "/etc/kure/certs/ca.crt"
         - name: REQUESTS_CA_BUNDLE
           value: "/etc/kure/certs/ca.crt"
+        {{- end }}
+        {{- if (.Values.llm).customInstructions }}
+        {{- include "kure.envItem" (dict "name" "KURE_CUSTOM_INSTRUCTIONS" "val" .Values.llm.customInstructions) | nindent 8 }}
+        {{- end }}
+        {{- if (.Values.llm).providers }}
+        {{- $sanitized := list }}
+        {{- range $i, $p := .Values.llm.providers }}
+        {{- $entry := omit $p "apiKey" "proxyUrl" }}
+        {{- $sanitized = append $sanitized $entry }}
+        {{- if $p.apiKey }}
+        {{- include "kure.envItem" (dict "name" (printf "KURE_LLM_PROVIDER_%d_API_KEY" $i) "val" $p.apiKey) | nindent 8 }}
+        {{- end }}
+        {{- if $p.proxyUrl }}
+        {{- include "kure.envItem" (dict "name" (printf "KURE_LLM_PROVIDER_%d_PROXY_URL" $i) "val" $p.proxyUrl) | nindent 8 }}
+        {{- end }}
+        {{- end }}
+        - name: KURE_BOOTSTRAP_LLM_PROVIDERS
+          value: {{ $sanitized | toJson | quote }}
+        {{- end }}
+        {{- if and .Values.notifications .Values.notifications.slack .Values.notifications.slack.enabled }}
+        - name: KURE_NOTIFY_SLACK_ENABLED
+          value: "true"
+        {{- if .Values.notifications.slack.webhookUrl }}
+        {{- include "kure.envItem" (dict "name" "KURE_NOTIFY_SLACK_WEBHOOK_URL" "val" .Values.notifications.slack.webhookUrl) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.notifications.slack.botToken }}
+        {{- include "kure.envItem" (dict "name" "KURE_NOTIFY_SLACK_BOT_TOKEN" "val" .Values.notifications.slack.botToken) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.notifications.slack.signingSecret }}
+        {{- include "kure.envItem" (dict "name" "KURE_NOTIFY_SLACK_SIGNING_SECRET" "val" .Values.notifications.slack.signingSecret) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.notifications.slack.channel }}
+        {{- include "kure.envItem" (dict "name" "KURE_NOTIFY_SLACK_CHANNEL" "val" .Values.notifications.slack.channel) | nindent 8 }}
+        {{- end }}
+        {{- end }}
+        {{- if and .Values.notifications .Values.notifications.teams .Values.notifications.teams.enabled }}
+        - name: KURE_NOTIFY_TEAMS_ENABLED
+          value: "true"
+        {{- if .Values.notifications.teams.webhookUrl }}
+        {{- include "kure.envItem" (dict "name" "KURE_NOTIFY_TEAMS_WEBHOOK_URL" "val" .Values.notifications.teams.webhookUrl) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.notifications.teams.appId }}
+        {{- include "kure.envItem" (dict "name" "KURE_NOTIFY_TEAMS_APP_ID" "val" .Values.notifications.teams.appId) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.notifications.teams.appPassword }}
+        {{- include "kure.envItem" (dict "name" "KURE_NOTIFY_TEAMS_APP_PASSWORD" "val" .Values.notifications.teams.appPassword) | nindent 8 }}
+        {{- end }}
+        {{- end }}
+        {{- if and .Values.suppressions (or .Values.suppressions.excludedNamespaces .Values.suppressions.excludedPods .Values.suppressions.excludedRules .Values.suppressions.trustedRegistries) }}
+        - name: KURE_BOOTSTRAP_SUPPRESSIONS
+          value: {{ .Values.suppressions | toJson | quote }}
+        {{- end }}
+        {{- if .Values.teams }}
+        - name: KURE_BOOTSTRAP_TEAMS
+          value: {{ .Values.teams | toJson | quote }}
+        {{- end }}
+        {{- if and .Values.advice .Values.advice.detectors }}
+        - name: KURE_BOOTSTRAP_ADVICE_DETECTORS
+          value: {{ .Values.advice.detectors | toJson | quote }}
+        {{- end }}
+        {{- with .Values.backend.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- with .Values.backend.extraEnvFrom }}
+        envFrom:
+        {{- toYaml . | nindent 8 }}
         {{- end }}
         volumeMounts:
         - name: tmp
