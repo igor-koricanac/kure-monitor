@@ -199,6 +199,10 @@ class LLMConfigCreate(BaseModel):
     api_key: str
     model: Optional[str] = None
     base_url: Optional[str] = None
+    reasoning_effort: Optional[str] = None
+    proxy_url: Optional[str] = None
+    tls_verify: Optional[bool] = True
+    config_id: Optional[int] = None
 
 
 class LLMConfigResponse(BaseModel):
@@ -226,6 +230,7 @@ class LLMConfigItemCreate(BaseModel):
     base_url: Optional[str] = None
     reasoning_effort: Optional[str] = None
     proxy_url: Optional[str] = None
+    tls_verify: Optional[bool] = True
     is_default: Optional[bool] = False
 
 
@@ -237,6 +242,7 @@ class LLMConfigItemUpdate(BaseModel):
     base_url: Optional[str] = None
     reasoning_effort: Optional[str] = None
     proxy_url: Optional[str] = None
+    tls_verify: Optional[bool] = None
     is_default: Optional[bool] = None
     is_active: Optional[bool] = None
 
@@ -249,6 +255,7 @@ class LLMConfigItemResponse(BaseModel):
     base_url: Optional[str] = None
     reasoning_effort: Optional[str] = None
     proxy_url: Optional[str] = None
+    tls_verify: bool = True
     is_default: bool
     is_active: bool
     created_at: Optional[str] = None

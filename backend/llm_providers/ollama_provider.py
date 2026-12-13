@@ -65,6 +65,7 @@ class OllamaProvider(LLMProvider):
                 f"{self.base_url}/v1/chat/completions",
                 headers=headers,
                 json=payload,
+                **self._proxy_kwargs(),
             ) as response:
                 if response.status != 200:
                     error_text = await response.text()
@@ -108,6 +109,7 @@ class OllamaProvider(LLMProvider):
                 f"{self.base_url}/v1/chat/completions",
                 headers=headers,
                 json=payload,
+                **self._proxy_kwargs(),
             ) as response:
                 if response.status != 200:
                     error_text = await response.text()

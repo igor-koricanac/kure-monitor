@@ -440,6 +440,7 @@ class PostgreSQLDatabase(
                         base_url VARCHAR(500),
                         reasoning_effort VARCHAR(32),
                         proxy_url VARCHAR(500),
+                        tls_verify BOOLEAN NOT NULL DEFAULT TRUE,
                         is_default BOOLEAN NOT NULL DEFAULT FALSE,
                         is_active BOOLEAN NOT NULL DEFAULT TRUE,
                         priority INT NOT NULL DEFAULT 0,
@@ -463,6 +464,10 @@ class PostgreSQLDatabase(
                 await conn.execute("""
                     ALTER TABLE llm_configs
                     ADD COLUMN IF NOT EXISTS proxy_url VARCHAR(500)
+                """)
+                await conn.execute("""
+                    ALTER TABLE llm_configs
+                    ADD COLUMN IF NOT EXISTS tls_verify BOOLEAN NOT NULL DEFAULT TRUE
                 """)
 
                 # Migration: if legacy llm_config has a row and llm_configs is empty, migrate it

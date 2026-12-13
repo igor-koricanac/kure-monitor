@@ -89,38 +89,50 @@ class TestLLMFactory:
         assert "github_models" in providers
 
     def test_create_copilot_provider(self):
-        """Test creating GitHub Models (Copilot) provider"""
+        """Test creating GitHub Copilot provider (defaults to Copilot token exchange)"""
         provider = LLMFactory.create_provider(
-            provider_name="copilot", api_key="ghp_test-token"
+            provider_name="copilot", api_key="ghu_test-token"
         )
         assert provider is not None
         assert provider.provider_name == "copilot"
-        # Default model should be the namespaced GitHub Models slug.
-        assert provider.model == "openai/gpt-5.5-mini"
+        assert provider.model == "gpt-4.1"
 
     def test_create_copilot_provider_with_alias_github(self):
         """Test creating copilot via 'github' alias"""
         provider = LLMFactory.create_provider(
-            provider_name="github", api_key="ghp_test-token"
+            provider_name="github", api_key="ghu_test-token"
         )
         assert provider is not None
         assert provider.provider_name == "copilot"
 
     def test_create_copilot_provider_with_alias_github_models(self):
-        """Test creating copilot via 'github_models' alias"""
+        """Test creating copilot via 'github_models' alias targets models.github.ai"""
         provider = LLMFactory.create_provider(
             provider_name="github_models", api_key="ghp_test-token"
         )
         assert provider is not None
         assert provider.provider_name == "copilot"
+        assert provider.base_url == "https://models.github.ai/inference"
+        assert provider.model == "openai/gpt-5.5-mini"
 
     def test_copilot_base_url_default(self):
-        """Copilot provider should target the GitHub Models inference URL."""
+        """Copilot provider should target api.githubcopilot.com by default."""
         provider = LLMFactory.create_provider(
-            provider_name="copilot", api_key="ghp_test-token"
+            provider_name="copilot", api_key="ghu_test-token"
         )
-        assert provider.base_url == "https://models.github.ai/inference"
-        assert provider.API_URL == "https://models.github.ai/inference/chat/completions"
+        assert provider.base_url == "https://api.githubcopilot.com"
+        assert provider.API_URL == "https://api.githubcopilot.com/chat/completions"
+
+    def test_copilot_forwards_proxy_and_tls_verify(self):
+        """Factory forwards proxy_url (auto-normalized) and tls_verify."""
+        provider = LLMFactory.create_provider(
+            provider_name="copilot",
+            api_key="ghu_test-token",
+            proxy_url="proxyg002.corp:8080",
+            tls_verify=False,
+        )
+        assert provider.proxy_url == "http://proxyg002.corp:8080"
+        assert provider.tls_verify is False
 
     def test_copilot_base_url_override(self):
         """Callers can override the base URL (e.g. enterprise endpoints)."""

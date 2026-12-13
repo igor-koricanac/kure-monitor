@@ -1,8 +1,20 @@
 from abc import ABC, abstractmethod
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from dataclasses import dataclass
+import logging
+import os
+import ssl
 
 import aiohttp
+
+logger = logging.getLogger(__name__)
+
+_CA_ENV_VARS = (
+    "LLM_CA_BUNDLE",
+    "SSL_CERT_FILE",
+    "REQUESTS_CA_BUNDLE",
+    "CURL_CA_BUNDLE",
+)
 
 
 @dataclass
@@ -29,20 +41,76 @@ class LLMProvider(ABC):
         base_url: str = None,
         reasoning_effort: Optional[str] = None,
         proxy_url: Optional[str] = None,
+        tls_verify: bool = True,
     ):
         self.api_key = api_key
         self.model = model or self.default_model
         self.base_url = base_url
         self.reasoning_effort = (reasoning_effort or "").strip().lower() or None
-        self.proxy_url = (proxy_url or "").strip() or None
+        raw_proxy = (proxy_url or "").strip() or None
+        if raw_proxy and "://" not in raw_proxy:
+            raw_proxy = f"http://{raw_proxy}"
+        self.proxy_url = raw_proxy
+        self.tls_verify = True if tls_verify is None else bool(tls_verify)
+        self._ssl_cache: Any = None
+        self._ssl_cache_initialized: bool = False
         # Lazily created in an event loop on first use.
         self._session: Optional[aiohttp.ClientSession] = None
 
-    def _proxy_kwargs(self) -> Dict:
-        """Return aiohttp request kwargs for optional HTTP/HTTPS proxy."""
-        if not self.proxy_url:
-            return {}
-        return {"proxy": self.proxy_url}
+    def _resolve_ssl(self) -> Any:
+        """Resolve aiohttp ``ssl`` argument for TLS verification / custom CA bundles.
+
+        Returns:
+            - ``False`` when TLS verification is disabled per-provider or via env
+              (``LLM_INSECURE_SKIP_TLS_VERIFY=true`` / ``LLM_TLS_VERIFY=false``).
+            - An :class:`ssl.SSLContext` trusting both system CAs and a custom CA
+              file when ``LLM_CA_BUNDLE`` / ``SSL_CERT_FILE`` /
+              ``REQUESTS_CA_BUNDLE`` / ``CURL_CA_BUNDLE`` points to a valid file.
+            - ``None`` to use aiohttp's default SSL verification.
+        """
+        env_skip = os.getenv("LLM_INSECURE_SKIP_TLS_VERIFY", "").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+        ) or os.getenv("LLM_TLS_VERIFY", "true").strip().lower() in (
+            "0",
+            "false",
+            "no",
+        )
+        if not self.tls_verify or env_skip:
+            return False
+
+        if self._ssl_cache_initialized:
+            return self._ssl_cache
+
+        self._ssl_cache_initialized = True
+        for env_name in _CA_ENV_VARS:
+            ca_path = (os.getenv(env_name) or "").strip()
+            if ca_path and os.path.isfile(ca_path):
+                try:
+                    ctx = ssl.create_default_context()
+                    ctx.load_verify_locations(cafile=ca_path)
+                    self._ssl_cache = ctx
+                    logger.info(
+                        f"Loaded custom CA bundle for LLM requests from {env_name}={ca_path}"
+                    )
+                    return self._ssl_cache
+                except Exception as e:
+                    logger.warning(
+                        f"Failed to load custom CA bundle from {env_name}={ca_path}: {e}"
+                    )
+        self._ssl_cache = None
+        return None
+
+    def _proxy_kwargs(self) -> Dict[str, Any]:
+        """Return aiohttp request kwargs for optional HTTP/HTTPS proxy and TLS settings."""
+        kwargs: Dict[str, Any] = {}
+        if self.proxy_url:
+            kwargs["proxy"] = self.proxy_url
+        ssl_param = self._resolve_ssl()
+        if ssl_param is not None:
+            kwargs["ssl"] = ssl_param
+        return kwargs
 
     async def _get_session(self) -> aiohttp.ClientSession:
         """Return a process-wide ClientSession for this provider, creating it lazily."""

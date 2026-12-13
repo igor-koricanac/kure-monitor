@@ -32,6 +32,7 @@ const LLMSettings = ({ isDark = false, onConfigChange }) => {
   const [baseUrl, setBaseUrl] = useState('');
   const [reasoningEffort, setReasoningEffort] = useState('');
   const [proxyUrl, setProxyUrl] = useState('');
+  const [skipTlsVerify, setSkipTlsVerify] = useState(false);
   const [isCustomModelInput, setIsCustomModelInput] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
@@ -97,20 +98,20 @@ const LLMSettings = ({ isDark = false, onConfigChange }) => {
       value: 'copilot',
       label: 'GitHub Copilot / Models',
       trust: 'external',
-      trustLabel: 'External - data sent to GitHub Models',
+      trustLabel: 'External - data sent to GitHub Copilot / Models',
       needsApiKey: true,
       optionalApiKey: false,
       needsBaseUrl: true,
-      defaultBaseUrl: 'https://models.github.ai/inference',
-      defaultModel: 'openai/gpt-5.5-mini',
-      apiKeyHelper: 'GitHub Personal Access Token (PAT) with access to GitHub Models',
-      baseUrlHelper: 'Base URL (default: https://models.github.ai/inference)',
+      defaultBaseUrl: 'https://api.githubcopilot.com',
+      defaultModel: 'gpt-4.1',
+      apiKeyHelper: 'GitHub Copilot OAuth token (ghu_... / gho_...), or GitHub PAT when Base URL is set to models.github.ai',
+      baseUrlHelper: 'Default uses Copilot token exchange (api.github.com/copilot_internal/v2/token -> api.githubcopilot.com). Set https://models.github.ai/inference for GitHub Models.',
       models: [
-        { value: 'openai/gpt-5.5-mini', label: 'GPT-5.5 Mini (Default)' },
-        { value: 'openai/gpt-5', label: 'GPT-5' },
-        { value: 'anthropic/claude-sonnet-4', label: 'Claude Sonnet 4' },
-        { value: 'meta/llama-3.3-70b-instruct', label: 'Llama 3.3 70B Instruct' },
-        { value: 'deepseek/deepseek-r1', label: 'DeepSeek R1' }
+        { value: 'gpt-4.1', label: 'GPT-4.1 (Copilot Default)' },
+        { value: 'gpt-4o', label: 'GPT-4o' },
+        { value: 'gpt-5-mini', label: 'GPT-5 Mini' },
+        { value: 'claude-sonnet-4', label: 'Claude Sonnet 4' },
+        { value: 'openai/gpt-5.5-mini', label: 'openai/gpt-5.5-mini (GitHub Models)' }
       ]
     },
     {
@@ -455,11 +456,15 @@ const LLMSettings = ({ isDark = false, onConfigChange }) => {
     }
     payload.reasoning_effort = reasoningEffort || null;
     payload.proxy_url = proxyUrl.trim() || null;
+    payload.tls_verify = !skipTlsVerify;
+    if (editingConfigId) {
+      payload.config_id = editingConfigId;
+    }
     return payload;
   };
 
   const handleTest = async () => {
-    if (currentProvider?.needsApiKey && !apiKey) {
+    if (currentProvider?.needsApiKey && !apiKey && !editingConfigId) {
       setError('Please enter an API key');
       return;
     }
@@ -504,6 +509,7 @@ const LLMSettings = ({ isDark = false, onConfigChange }) => {
         base_url: payload.base_url,
         reasoning_effort: payload.reasoning_effort !== undefined ? payload.reasoning_effort : null,
         proxy_url: payload.proxy_url !== undefined ? payload.proxy_url : null,
+        tls_verify: payload.tls_verify !== undefined ? payload.tls_verify : true,
         is_default: payload.is_default,
       });
     } else {
@@ -523,6 +529,7 @@ const LLMSettings = ({ isDark = false, onConfigChange }) => {
     setConfigName('');
     setReasoningEffort('');
     setProxyUrl('');
+    setSkipTlsVerify(false);
     setIsDefaultCheckbox(false);
     setIsEditing(false);
     setEditingConfigId(null);
@@ -535,7 +542,7 @@ const LLMSettings = ({ isDark = false, onConfigChange }) => {
   };
 
   const handleSave = async () => {
-    if (currentProvider?.needsApiKey && !apiKey) {
+    if (currentProvider?.needsApiKey && !apiKey && !editingConfigId) {
       setError('Please enter an API key');
       return;
     }
@@ -566,6 +573,7 @@ const LLMSettings = ({ isDark = false, onConfigChange }) => {
     setBaseUrl(cfg.base_url || '');
     setReasoningEffort(cfg.reasoning_effort || '');
     setProxyUrl(cfg.proxy_url || '');
+    setSkipTlsVerify(cfg.tls_verify === false);
     setApiKey('');
     setIsDefaultCheckbox(cfg.is_default);
     setShowAddForm(true);
@@ -595,7 +603,7 @@ const LLMSettings = ({ isDark = false, onConfigChange }) => {
     }
   };
 
-  const canSubmit = (currentProvider?.needsApiKey ? !!apiKey : true) && (currentProvider?.requireBaseUrl ? !!baseUrl : true);
+  const canSubmit = (currentProvider?.needsApiKey ? (!!apiKey || !!editingConfigId) : true) && (currentProvider?.requireBaseUrl ? !!baseUrl : true);
 
   if (loading) {
     return (
@@ -711,9 +719,15 @@ const LLMSettings = ({ isDark = false, onConfigChange }) => {
                           {cfg.provider}
                         </span>
                       </div>
-                      <div className={`text-xs mt-1 flex items-center gap-3 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
+                      <div className={`text-xs mt-1 flex items-center flex-wrap gap-3 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                         {cfg.model && <span>Model: <span className="font-mono">{cfg.model}</span></span>}
                         {cfg.base_url && <span>URL: <span className="font-mono">{cfg.base_url}</span></span>}
+                        {cfg.proxy_url && <span>Proxy: <span className="font-mono">{cfg.proxy_url}</span></span>}
+                        {cfg.tls_verify === false && (
+                          <span className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${isDark ? 'bg-amber-900/40 text-amber-300' : 'bg-amber-100 text-amber-800'}`}>
+                            Skip TLS Verify
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -934,6 +948,24 @@ const LLMSettings = ({ isDark = false, onConfigChange }) => {
             <p className={`mt-1 text-xs ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
               Route outbound LLM API requests through a proxy (supports embedded credentials: http://user:pass@host:port).
             </p>
+            <div className="flex items-start gap-2 mt-2.5">
+              <input
+                type="checkbox"
+                id="skip_tls_verify_checkbox"
+                data-testid="skip-tls-verify-checkbox"
+                checked={skipTlsVerify}
+                onChange={(e) => setSkipTlsVerify(e.target.checked)}
+                className="w-4 h-4 mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              />
+              <div>
+                <label htmlFor="skip_tls_verify_checkbox" className={`text-sm select-none ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                  Skip TLS certificate verification (Optional)
+                </label>
+                <p className={`text-xs ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+                  Enable for SSL-intercepting proxies that re-sign TLS certificates, or mount a custom CA bundle via <span className="font-mono">LLM_CA_BUNDLE</span> / <span className="font-mono">SSL_CERT_FILE</span>.
+                </p>
+              </div>
+            </div>
           </div>
 
           {/* Model Select */}
@@ -1038,6 +1070,7 @@ const LLMSettings = ({ isDark = false, onConfigChange }) => {
                 setEditingConfigId(null);
                 setConfigName('');
                 setApiKey('');
+                setSkipTlsVerify(false);
                 setError(null);
               }}
               disabled={saving || testing}

@@ -257,6 +257,12 @@ security:
 auditLog:
   retentionDays: 90  # Default number of days to retain audit logs in PostgreSQL (can also be updated in Admin UI)
 
+# Outbound LLM TLS / Corporate Proxy CA configuration
+llm:
+  insecureSkipTlsVerify: false  # Set to true to disable TLS cert validation globally for outbound LLM calls
+  caBundleSecretName: ""        # Optional Kubernetes Secret containing a custom / corporate proxy Root CA PEM
+  caBundleKey: "ca.crt"         # Key inside caBundleSecretName (mounted at /etc/kure/certs/ca.crt)
+
 # Keycloak SSO configuration
 keycloak:
   enabled: false

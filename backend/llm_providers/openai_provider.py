@@ -18,12 +18,16 @@ class OpenAIProvider(LLMProvider):
         model: str = None,
         base_url: str = None,
         reasoning_effort: Optional[str] = None,
+        proxy_url: Optional[str] = None,
+        tls_verify: bool = True,
     ):
         super().__init__(
             api_key=api_key,
             model=model,
             base_url=base_url,
             reasoning_effort=reasoning_effort,
+            proxy_url=proxy_url,
+            tls_verify=tls_verify,
         )
         if self.base_url:
             self.API_URL = f"{self.base_url.rstrip('/')}/chat/completions"

@@ -3,6 +3,18 @@ import { AlertTriangle, Network, RefreshCw } from 'lucide-react';
 import TopologyGraph from './TopologyGraph';
 import { api } from '../../services/api';
 
+const DEFAULT_PREFERRED_NAMESPACE = 'kure-system';
+
+const prioritizePreferredNamespace = (list) => {
+  if (!Array.isArray(list) || !list.includes(DEFAULT_PREFERRED_NAMESPACE)) {
+    return list;
+  }
+  return [
+    DEFAULT_PREFERRED_NAMESPACE,
+    ...list.filter((ns) => ns !== DEFAULT_PREFERRED_NAMESPACE),
+  ];
+};
+
 const DiagramTab = ({ isDark = false }) => {
   const [mode, setMode] = useState('namespace');
   const [namespaces, setNamespaces] = useState([]);
@@ -33,7 +45,7 @@ const DiagramTab = ({ isDark = false }) => {
         setNsLoading(true);
         const res = await api.getDiagramNamespaces();
         if (cancelled) return;
-        const list = res?.namespaces || [];
+        const list = prioritizePreferredNamespace(res?.namespaces || []);
         setNamespaces(list);
         setNamespace((prev) => (list.includes(prev) ? prev : list[0] || ''));
       } catch (err) {
@@ -135,8 +147,10 @@ const DiagramTab = ({ isDark = false }) => {
           setClusterRoleName((prev) => prev || next.cluster_roles[0].name);
         }
         if (next.roles.length > 0) {
-          setRoleNamespace((prev) => prev || next.roles[0].namespace);
-          setRoleName((prev) => prev || next.roles[0].name);
+          const preferredRole =
+            next.roles.find((r) => r.namespace === DEFAULT_PREFERRED_NAMESPACE) || next.roles[0];
+          setRoleNamespace((prev) => prev || preferredRole.namespace);
+          setRoleName((prev) => prev || preferredRole.name);
         }
       } catch (err) {
         if (!cancelled) {
@@ -157,7 +171,7 @@ const DiagramTab = ({ isDark = false }) => {
   const roleNamespaces = useMemo(() => {
     const set = new Set();
     (rolesData.roles || []).forEach((r) => set.add(r.namespace));
-    return Array.from(set).sort();
+    return prioritizePreferredNamespace(Array.from(set).sort());
   }, [rolesData]);
 
   // Roles in the currently-selected namespace.

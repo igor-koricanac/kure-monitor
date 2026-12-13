@@ -51,7 +51,10 @@ class GeminiProvider(LLMProvider):
         try:
             session = await self._get_session()
             async with session.post(
-                url, headers={"Content-Type": "application/json"}, json=payload
+                url,
+                headers={"Content-Type": "application/json"},
+                json=payload,
+                **self._proxy_kwargs(),
             ) as response:
                 if response.status != 200:
                     error_text = await response.text()
@@ -88,7 +91,10 @@ class GeminiProvider(LLMProvider):
         try:
             session = await self._get_session()
             async with session.post(
-                url, headers={"Content-Type": "application/json"}, json=payload
+                url,
+                headers={"Content-Type": "application/json"},
+                json=payload,
+                **self._proxy_kwargs(),
             ) as response:
                 if response.status != 200:
                     error_text = await response.text()

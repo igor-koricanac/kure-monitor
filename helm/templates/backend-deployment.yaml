@@ -125,11 +125,28 @@ spec:
         - name: KEYCLOAK_INSECURE_SKIP_TLS_VERIFY
           value: {{ .Values.keycloak.insecureSkipTlsVerify | default false | quote }}
         {{- end }}
+        {{- if (.Values.llm).insecureSkipTlsVerify }}
+        - name: LLM_INSECURE_SKIP_TLS_VERIFY
+          value: "true"
+        {{- end }}
+        {{- if (.Values.llm).caBundleSecretName }}
+        - name: LLM_CA_BUNDLE
+          value: "/etc/kure/certs/ca.crt"
+        - name: SSL_CERT_FILE
+          value: "/etc/kure/certs/ca.crt"
+        - name: REQUESTS_CA_BUNDLE
+          value: "/etc/kure/certs/ca.crt"
+        {{- end }}
         volumeMounts:
         - name: tmp
           mountPath: /tmp
         - name: var-tmp
           mountPath: /var/tmp
+        {{- if (.Values.llm).caBundleSecretName }}
+        - name: llm-ca-bundle
+          mountPath: /etc/kure/certs
+          readOnly: true
+        {{- end }}
         securityContext:
           {{- toYaml .Values.securityContext | nindent 10 }}
         resources:
@@ -151,6 +168,14 @@ spec:
         emptyDir: {}
       - name: var-tmp
         emptyDir: {}
+      {{- if (.Values.llm).caBundleSecretName }}
+      - name: llm-ca-bundle
+        secret:
+          secretName: {{ .Values.llm.caBundleSecretName | quote }}
+          items:
+          - key: {{ .Values.llm.caBundleKey | default "ca.crt" | quote }}
+            path: ca.crt
+      {{- end }}
       {{- with .Values.backend.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

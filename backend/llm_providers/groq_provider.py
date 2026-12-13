@@ -66,7 +66,8 @@ class GroqProvider(LLMProvider):
             async with session.post(
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers=headers,
-                json=payload
+                json=payload,
+                **self._proxy_kwargs(),
             ) as response:
                 if response.status != 200:
                     error_text = await response.text()
@@ -111,7 +112,8 @@ class GroqProvider(LLMProvider):
             async with session.post(
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers=headers,
-                json=payload
+                json=payload,
+                **self._proxy_kwargs(),
             ) as response:
                 if response.status != 200:
                     error_text = await response.text()

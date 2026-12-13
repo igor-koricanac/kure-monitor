@@ -59,6 +59,7 @@ class AnthropicProvider(LLMProvider):
                 "https://api.anthropic.com/v1/messages",
                 headers=headers,
                 json=payload,
+                **self._proxy_kwargs(),
             ) as response:
                 if response.status != 200:
                     error_text = await response.text()
@@ -106,6 +107,7 @@ class AnthropicProvider(LLMProvider):
                 "https://api.anthropic.com/v1/messages",
                 headers=headers,
                 json=payload,
+                **self._proxy_kwargs(),
             ) as response:
                 if response.status != 200:
                     error_text = await response.text()

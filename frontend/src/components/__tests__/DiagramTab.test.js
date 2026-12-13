@@ -125,4 +125,23 @@ describe('DiagramTab — Roles mode', () => {
     // The ClusterRole dropdown should now be visible.
     expect(screen.getByLabelText('ClusterRole')).toBeInTheDocument();
   });
+
+  test('prioritizes and defaults to kure-system when present in namespaces', async () => {
+    api.getDiagramNamespaces.mockResolvedValue({
+      namespaces: ['flux-system', 'kure-system', 'team-alpha-ns'],
+    });
+
+    await act(async () => {
+      render(<DiagramTab />);
+    });
+
+    await waitFor(() => {
+      expect(api.getDiagramNamespace).toHaveBeenCalledWith('kure-system');
+    });
+
+    const nsSelect = screen.getByLabelText('Namespace');
+    const options = Array.from(nsSelect.querySelectorAll('option')).map((o) => o.value);
+    expect(options).toEqual(['kure-system', 'flux-system', 'team-alpha-ns']);
+    expect(nsSelect.value).toBe('kure-system');
+  });
 });
