@@ -29,14 +29,15 @@ class UserMixin:
         email: Optional[str] = None,
         sso_provider: Optional[str] = None,
         sso_sub: Optional[str] = None,
+        must_change_password: bool = False,
     ) -> dict:
         """Insert a new user. Returns {id, username, email, role, created_at}."""
         async with self._acquire() as conn:
             row = await conn.fetchrow(
                 """
-                INSERT INTO users (username, password_hash, email, role, sso_provider, sso_sub)
-                VALUES ($1, $2, $3, $4, $5, $6)
-                RETURNING id, username, email, role, sso_provider, sso_sub, created_at, updated_at
+                INSERT INTO users (username, password_hash, email, role, sso_provider, sso_sub, must_change_password)
+                VALUES ($1, $2, $3, $4, $5, $6, $7)
+                RETURNING id, username, email, role, sso_provider, sso_sub, must_change_password, created_at, updated_at
                 """,
                 username,
                 password_hash,
@@ -44,6 +45,7 @@ class UserMixin:
                 role,
                 sso_provider,
                 sso_sub,
+                must_change_password,
             )
             return _user_row_to_dict(row)
 
@@ -51,7 +53,7 @@ class UserMixin:
         async with self._acquire() as conn:
             row = await conn.fetchrow(
                 """
-                SELECT id, username, email, role, password_hash, sso_provider, sso_sub, created_at, updated_at
+                SELECT id, username, email, role, password_hash, sso_provider, sso_sub, must_change_password, created_at, updated_at
                 FROM users WHERE id = $1
                 """,
                 user_id,
@@ -62,7 +64,7 @@ class UserMixin:
         async with self._acquire() as conn:
             row = await conn.fetchrow(
                 """
-                SELECT id, username, email, role, password_hash, sso_provider, sso_sub, created_at, updated_at
+                SELECT id, username, email, role, password_hash, sso_provider, sso_sub, must_change_password, created_at, updated_at
                 FROM users WHERE username = $1
                 """,
                 username,
@@ -73,7 +75,7 @@ class UserMixin:
         async with self._acquire() as conn:
             row = await conn.fetchrow(
                 """
-                SELECT id, username, email, role, password_hash, sso_provider, sso_sub, created_at, updated_at
+                SELECT id, username, email, role, password_hash, sso_provider, sso_sub, must_change_password, created_at, updated_at
                 FROM users WHERE LOWER(email) = LOWER($1)
                 """,
                 email.strip(),
@@ -84,13 +86,30 @@ class UserMixin:
         async with self._acquire() as conn:
             row = await conn.fetchrow(
                 """
-                SELECT id, username, email, role, password_hash, sso_provider, sso_sub, created_at, updated_at
+                SELECT id, username, email, role, password_hash, sso_provider, sso_sub, must_change_password, created_at, updated_at
                 FROM users WHERE sso_provider = $1 AND sso_sub = $2
                 """,
                 provider,
                 sub,
             )
             return _user_row_to_dict(row, include_hash=True) if row else None
+
+    async def update_user_password(
+        self, user_id: int, password_hash: str, must_change_password: bool = False
+    ) -> Optional[dict]:
+        async with self._acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                UPDATE users
+                SET password_hash = $2, must_change_password = $3, updated_at = now()
+                WHERE id = $1
+                RETURNING id, username, email, role, sso_provider, sso_sub, must_change_password, created_at, updated_at
+                """,
+                user_id,
+                password_hash,
+                must_change_password,
+            )
+            return _user_row_to_dict(row) if row else None
 
     async def upsert_sso_user(
         self,
@@ -365,6 +384,7 @@ def _user_row_to_dict(row, include_hash: bool = False) -> Optional[dict]:
         "role": row["role"],
         "sso_provider": row.get("sso_provider"),
         "sso_sub": row.get("sso_sub"),
+        "must_change_password": bool(row.get("must_change_password", False)),
         "created_at": _iso(row["created_at"]),
         "updated_at": _iso(row["updated_at"]),
     }

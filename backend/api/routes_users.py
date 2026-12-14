@@ -7,10 +7,18 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .auth import require_admin
+from .auth import hash_password, require_admin
 from .deps import RouterDeps
 
 logger = logging.getLogger(__name__)
+
+
+class CreateUserRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=64)
+    email: str = Field(..., min_length=3, max_length=255)
+    password: str = Field(..., min_length=8)
+    role: str = Field("member", description="One of 'admin', 'member'")
+    must_change_password: bool = Field(True, description="Force password change on first login")
 
 
 class UpdateRoleRequest(BaseModel):
@@ -45,6 +53,34 @@ def create_users_router(deps: RouterDeps) -> APIRouter:
     async def list_users():
         users = await db.list_users()
         return [_public_user(u) for u in users]
+
+    @router.get("/admin/users/{user_id}")
+    async def get_user(user_id: int):
+        user = await db.get_user_by_id(user_id)
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        return _public_user(user)
+
+    @router.post("/admin/users", status_code=201)
+    async def create_user(body: CreateUserRequest):
+        if body.role not in ("admin", "member"):
+            raise HTTPException(status_code=400, detail="Invalid role")
+        email = body.email.strip().lower()
+        if "@" not in email:
+            raise HTTPException(status_code=400, detail="Valid email address is required")
+        username = body.username.strip()
+        if await db.get_user_by_username(username):
+            raise HTTPException(status_code=409, detail="Username already exists")
+        if await db.get_user_by_email(email):
+            raise HTTPException(status_code=409, detail="Email already exists")
+        user = await db.create_user(
+            username=username,
+            password_hash=hash_password(body.password),
+            role=body.role,
+            email=email,
+            must_change_password=body.must_change_password,
+        )
+        return _public_user(user)
 
     @router.patch("/admin/users/{user_id}")
     async def update_user_role(

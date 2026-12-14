@@ -244,8 +244,12 @@ async def _resolve_user_from_cookie(request: Request) -> Optional[dict]:
 async def require_authenticated(request: Request) -> dict:
     """Require any authenticated user (admin or member). Returns user dict."""
     
-    # Try Service Token first (For Grafana App)
+    # Try Service Token first (X-Service-Token or Authorization: Bearer <token>)
     token = request.headers.get("X-Service-Token")
+    if not token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:].strip()
     if token:
         db = getattr(request.app.state, "db", None)
         if db:

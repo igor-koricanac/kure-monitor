@@ -248,9 +248,10 @@ const InviteAccept = () => {
               </div>
 
               <div>
-                <label htmlFor="invite-email" className={labelCls}>Email (optional)</label>
+                <label htmlFor="invite-email" className={labelCls}>Email</label>
                 <input
                   id="invite-email"
+                  required
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}

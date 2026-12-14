@@ -102,14 +102,14 @@ const Login = () => {
               htmlFor="username"
               className={`block text-sm font-medium mb-2 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}
             >
-              Username
+              Username or Email
             </label>
             <input
               id="username"
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="Enter your username"
+              placeholder="Enter your username or email"
               autoComplete="username"
               autoFocus
               className={`w-full px-4 py-3 rounded-sm border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${

@@ -539,9 +539,13 @@ class PostgreSQLDatabase(
                         role VARCHAR(16) NOT NULL CHECK (role IN ('admin', 'member')),
                         sso_provider VARCHAR(32),
                         sso_sub VARCHAR(255),
+                        must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
                         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                         updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
                     )
+                """)
+                await conn.execute("""
+                    ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE
                 """)
                 await conn.execute("""
                     CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)

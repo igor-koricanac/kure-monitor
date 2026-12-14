@@ -49,7 +49,7 @@ class SSOSettingsRequest(BaseModel):
 class SetupRequest(BaseModel):
     username: str = Field(..., min_length=3, max_length=64)
     password: str = Field(..., min_length=8)
-    email: Optional[str] = Field(None, max_length=255)
+    email: str = Field(..., min_length=3, max_length=255)
 
 
 class LoginRequest(BaseModel):
@@ -61,7 +61,7 @@ class AcceptInvitationRequest(BaseModel):
     token: str
     username: str = Field(..., min_length=3, max_length=64)
     password: str = Field(..., min_length=8)
-    email: Optional[str] = Field(None, max_length=255)
+    email: str = Field(..., min_length=3, max_length=255)
 
 
 def _public_user(user: dict, permissions: Optional[dict] = None) -> dict:
@@ -71,6 +71,7 @@ def _public_user(user: dict, permissions: Optional[dict] = None) -> dict:
         "username": user["username"],
         "email": user.get("email"),
         "role": user["role"],
+        "must_change_password": bool(user.get("must_change_password", False)),
     }
     if permissions:
         data.update({
@@ -142,16 +143,19 @@ def create_auth_router(deps: RouterDeps) -> APIRouter:
 
     @router.post("/auth/login")
     async def login(body: LoginRequest, request: Request, response: Response):
-        """Authenticate with username/password. Sets session cookie."""
+        """Authenticate with username or email + password. Sets session cookie."""
         client_ip = request.client.host if request.client else "unknown"
         await check_login_rate_limit(db, client_ip)
 
-        user = await db.get_user_by_username(body.username.strip())
+        identifier = body.username.strip()
+        user = await db.get_user_by_username(identifier)
+        if not user and "@" in identifier:
+            user = await db.get_user_by_email(identifier.lower()) or await db.get_user_by_email(identifier)
         if not user or not verify_password(
             body.password, user.get("password_hash", "")
         ):
             await record_failed_login(db, client_ip)
-            raise HTTPException(status_code=401, detail="Invalid username or password")
+            raise HTTPException(status_code=401, detail="Invalid username/email or password")
 
         await clear_login_attempts(db, client_ip)
         await issue_session_cookie(response, request, user)
@@ -162,6 +166,30 @@ def create_auth_router(deps: RouterDeps) -> APIRouter:
         """Clear session cookie."""
         clear_session_cookie(response)
         return Response(status_code=204)
+
+    class ChangePasswordRequest(BaseModel):
+        current_password: str
+        new_password: str = Field(..., min_length=8)
+
+    @router.post("/auth/change-password")
+    async def change_password(
+        body: ChangePasswordRequest,
+        user: dict = Depends(require_user),
+    ):
+        """Change the current user's password and clear must_change_password."""
+        db_user = await db.get_user_by_id(user["id"])
+        if not db_user:
+            raise HTTPException(status_code=404, detail="User not found")
+        if not verify_password(body.current_password, db_user.get("password_hash", "")):
+            raise HTTPException(status_code=400, detail="Current password is incorrect")
+        if body.current_password == body.new_password:
+            raise HTTPException(status_code=400, detail="New password must be different from current password")
+
+        updated = await db.update_user_password(
+            user["id"], hash_password(body.new_password), must_change_password=False
+        )
+        perms = await db.get_user_effective_permissions(updated)
+        return {"user": _public_user(updated, permissions=perms)}
 
     # --- SSO / Keycloak Endpoints ---
 

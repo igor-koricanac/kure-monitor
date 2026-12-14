@@ -145,9 +145,10 @@ const Setup = () => {
           </div>
 
           <div>
-            <label htmlFor="setup-email" className={labelCls}>Email (optional)</label>
+            <label htmlFor="setup-email" className={labelCls}>Email</label>
             <input
               id="setup-email"
+              required
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}

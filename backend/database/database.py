@@ -340,6 +340,7 @@ class Database:
         email=None,
         sso_provider=None,
         sso_sub=None,
+        must_change_password=False,
     ):
         return await self._db.create_user(
             username,
@@ -348,7 +349,11 @@ class Database:
             email,
             sso_provider,
             sso_sub,
+            must_change_password=must_change_password,
         )
+
+    async def update_user_password(self, user_id, password_hash, must_change_password=False):
+        return await self._db.update_user_password(user_id, password_hash, must_change_password)
 
     async def get_user_by_id(self, user_id):
         return await self._db.get_user_by_id(user_id)

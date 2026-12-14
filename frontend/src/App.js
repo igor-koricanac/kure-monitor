@@ -5,6 +5,7 @@ import Dashboard from './components/Dashboard';
 import Login from './components/Login';
 import Setup from './components/Setup';
 import InviteAccept from './components/InviteAccept';
+import ChangePassword from './components/ChangePassword';
 
 const LoadingScreen = ({ message }) => (
   <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900">
@@ -22,7 +23,7 @@ const LoadingScreen = ({ message }) => (
  *  - Otherwise render children.
  */
 function AuthGate({ children }) {
-  const { authChecked, setupRequired, isAuthenticated } = useAuth();
+  const { authChecked, setupRequired, isAuthenticated, user } = useAuth();
   const location = useLocation();
 
   if (!authChecked) {
@@ -44,6 +45,10 @@ function AuthGate({ children }) {
 
   if (!isAuthenticated && !isLogin && !isSetup && !isInvite) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (isAuthenticated && user?.must_change_password) {
+    return <ChangePassword />;
   }
 
   return children;
