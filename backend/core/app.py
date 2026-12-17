@@ -127,7 +127,7 @@ def create_app() -> FastAPI:
         await db.close()
 
     # Create FastAPI app
-    app = FastAPI(title="Kure Backend", version="2.6.3", lifespan=lifespan)
+    app = FastAPI(title="Kure Backend", version="2.6.4", lifespan=lifespan)
 
     # Configure middleware and exception handlers
     configure_cors(app)

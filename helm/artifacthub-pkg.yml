@@ -1,4 +1,4 @@
-version: 2.6.3
+version: 2.6.4
 name: kure
 category: monitoring-logging
 displayName: Kure - Kubernetes Failure Diagnosis
@@ -7,16 +7,16 @@ description: |
   Kubernetes AI observability platform. Instantly detect and debug pod failures (CrashLoopBackOff, ImagePullBackOff, Pending, OOMKilled), proactively scan your entire cluster with the AI Advice engine, visualize workloads with an interactive topology Diagram, and audit your configurations with a built-in Security Scanner.
 license: Apache-2.0
 homeURL: https://kuremonitor.com
-appVersion: "2.6.3"
+appVersion: "2.6.4"
 containersImages:
   - name: agent
-    image: ghcr.io/igor-koricanac/kure-monitor/agent:2.6.3
+    image: ghcr.io/igor-koricanac/kure-monitor/agent:2.6.4
   - name: backend
-    image: ghcr.io/igor-koricanac/kure-monitor/backend:2.6.3
+    image: ghcr.io/igor-koricanac/kure-monitor/backend:2.6.4
   - name: frontend
-    image: ghcr.io/igor-koricanac/kure-monitor/frontend:2.6.3
+    image: ghcr.io/igor-koricanac/kure-monitor/frontend:2.6.4
   - name: security-scanner
-    image: ghcr.io/igor-koricanac/kure-monitor/security-scanner:2.6.3
+    image: ghcr.io/igor-koricanac/kure-monitor/security-scanner:2.6.4
 operator: false
 deprecated: false
 prerelease: false
@@ -52,7 +52,7 @@ changes:
 install: |
   helm repo add kure-monitor https://kuremonitor.com/
 
-  helm install kure-monitor kure-monitor/kure --version 2.6.3 \
+  helm install kure-monitor kure-monitor/kure --version 2.6.4 \
     --create-namespace --namespace kure-system \
     --set postgresql.password="$(openssl rand -hex 24)"
 
