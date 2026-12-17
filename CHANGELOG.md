@@ -5,6 +5,15 @@ All notable changes to Kure Monitor are documented in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.4] - 2026-12-17
+
+Headline changes:
+- **Official Terraform Provider (`igor-koricanac/kure-monitor`)**: Published on the [HashiCorp Terraform Registry](https://registry.terraform.io/providers/igor-koricanac/kure-monitor/latest/docs) for declarative RBAC management (`kure_monitor_team`, `kure_monitor_team_membership` by email/username without `data` blocks, and `kure_monitor_user`).
+- **Admin User Provisioning & Forced Password Change**: Added `POST /api/admin/users`, `GET /api/admin/users/{user_id}`, `Authorization: Bearer <token>` support for admin APIs, mandatory `email` on local account setup/invitations, **Username or Email** login, and `must_change_password` enforcement with a dedicated first-login password-change screen (`POST /api/auth/change-password`).
+- **Full Helm Chart UI Parity & Secret/ConfigMap References**: All Admin UI settings (LLM providers, custom AI instructions, Slack/MS Teams notifications, suppressions, teams, advice detectors, mirror pod TTL, Keycloak SSO) can now be configured via `helm/values.yaml` with idempotent startup bootstrapping. Sensitive fields (`apiKey`, `proxyUrl`, `webhookUrl`, `botToken`, `signingSecret`, `appPassword`, `keycloak.*`, `postgresql.existingSecret`, `security.existingSecret`, `auth.existingSecret`) accept either plain text or `valueFrom.secretKeyRef` / `valueFrom.configMapKeyRef`. Added `backend.podAnnotations` (for HashiCorp Vault Agent Injector), `backend.extraEnv`, and `backend.extraEnvFrom`.
+- **Corporate Proxy, TLS & GitHub Copilot Token Exchange**: Forwarded `proxy_url`, `tls_verify`, and `reasoning_effort` across both LLM test endpoints and all provider implementations. Added per-provider `tls_verify` toggle + custom CA bundle support (`LLM_CA_BUNDLE` / `SSL_CERT_FILE`), and implemented GitHub Copilot token exchange (`https://api.github.com/copilot_internal/v2/token` → `api.githubcopilot.com`).
+- **Dynamic Per-Namespace Diagram Workloads**: Added `GET /api/diagram/workloads/{namespace}` so the Diagram workload-kind dropdown only displays kinds actually present in the selected namespace, and prioritized `kure-system` as the default first namespace.
+
 ## [2.6.3] - 2026-11-23
 
 Headline changes:
