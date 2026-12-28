@@ -519,10 +519,22 @@ class PostgreSQLDatabase(
                         id SERIAL PRIMARY KEY,
                         name VARCHAR(255) NOT NULL,
                         key_hash VARCHAR(64) NOT NULL UNIQUE,
-                        role VARCHAR(20) NOT NULL DEFAULT 'viewer',
+                        key_prefix VARCHAR(24),
+                        role VARCHAR(20) NOT NULL DEFAULT 'read',
+                        expires_at TIMESTAMPTZ,
+                        last_used_at TIMESTAMPTZ,
                         created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
                         revoked_at TIMESTAMPTZ
                     )
+                """)
+                await conn.execute("""
+                    ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS key_prefix VARCHAR(24)
+                """)
+                await conn.execute("""
+                    ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ
+                """)
+                await conn.execute("""
+                    ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS last_used_at TIMESTAMPTZ
                 """)
                 await conn.execute("""
                     CREATE INDEX IF NOT EXISTS idx_api_keys_key_hash

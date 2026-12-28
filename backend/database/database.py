@@ -313,8 +313,10 @@ class Database:
         return await self._db.update_pod_troubleshoot_solution(pod_failure_id, solution)
 
     # API key management methods
-    async def create_api_key(self, name, key_hash, role):
-        return await self._db.create_api_key(name, key_hash, role)
+    async def create_api_key(self, name, key_hash, role, key_prefix=None, expires_at=None):
+        return await self._db.create_api_key(
+            name, key_hash, role, key_prefix=key_prefix, expires_at=expires_at
+        )
 
     async def list_api_keys(self):
         return await self._db.list_api_keys()

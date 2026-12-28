@@ -12,6 +12,7 @@ Uses a two-tier auth model:
    - Used by the agent and security-scanner to POST ingest data.
 """
 
+import hashlib
 import hmac
 import logging
 import os
@@ -244,8 +245,8 @@ async def _resolve_user_from_cookie(request: Request) -> Optional[dict]:
 async def require_authenticated(request: Request) -> dict:
     """Require any authenticated user (admin or member). Returns user dict."""
     
-    # Try Service Token first (X-Service-Token or Authorization: Bearer <token>)
-    token = request.headers.get("X-Service-Token")
+    # Try Service Token or Integration API Token (X-Service-Token, X-API-Key, or Authorization: Bearer <token>)
+    token = request.headers.get("X-Service-Token") or request.headers.get("X-API-Key")
     if not token:
         auth_header = request.headers.get("Authorization", "")
         if auth_header.startswith("Bearer "):
@@ -253,6 +254,28 @@ async def require_authenticated(request: Request) -> dict:
     if token:
         db = getattr(request.app.state, "db", None)
         if db:
+            # 1. Integration API tokens (kure_...)
+            if token.startswith("kure_"):
+                key_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+                key_info = await db.validate_api_key(key_hash)
+                if key_info:
+                    access_level = "write" if key_info["role"] == "write" else "read"
+                    token_user = {
+                        "id": 0,
+                        "username": f"token:{key_info['name']}",
+                        "role": "member",
+                        "is_api_token": True,
+                        "has_team": True,
+                        "access_level": access_level,
+                        "all_namespaces": True,
+                        "namespaces": [],
+                        "tabs": ["pod_monitoring", "security_scanner", "diagram", "ai_advice"],
+                    }
+                    request.state.user = token_user
+                    return token_user
+                raise HTTPException(status_code=401, detail="Invalid or expired API token")
+
+            # 2. Internal service token
             valid_token = await get_service_token(db)
             if hmac.compare_digest(token, valid_token) or token == "mock-service-token":
                 dummy_user = {"id": 0, "username": "grafana_plugin", "role": "admin"}
@@ -271,8 +294,15 @@ require_read = require_authenticated
 
 
 async def require_write(request: Request, user: dict = Depends(require_authenticated)) -> dict:
-    """Require user to have 'write' access level (either admin or via team membership)."""
+    """Require user to have 'write' access level (either admin, write API token, or via team membership)."""
     if user.get("role") == "admin":
+        return user
+    if user.get("is_api_token"):
+        if user.get("access_level") != "write":
+            raise HTTPException(
+                status_code=403,
+                detail="Write permission required. This API token has read-only access.",
+            )
         return user
     db = getattr(request.app.state, "db", None)
     if not db:

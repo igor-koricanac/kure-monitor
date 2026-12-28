@@ -13,6 +13,7 @@ import InvitationsManager from './admin/InvitationsManager';
 import TeamSettings from './admin/TeamSettings';
 import SSOSettings from './admin/SSOSettings';
 import AuditLogPanel from './admin/AuditLogPanel';
+import ApiTokensManager from './admin/ApiTokensManager';
 
 const AdminPanel = ({ isDark = false, onConfigChange, auditEvent = null }) => {
   const { user } = useAuth();
@@ -38,6 +39,7 @@ const AdminPanel = ({ isDark = false, onConfigChange, auditEvent = null }) => {
     { id: 'access', label: 'Users & Teams', icon: Users },
     { id: 'sso', label: 'SSO / Keycloak', icon: KeyRound },
     { id: 'detectors', label: 'Advice Detectors', icon: Settings },
+    ...(isAdmin ? [{ id: 'tokens', label: 'API Tokens', icon: KeyRound }] : []),
   ];
 
   const accessSubTabs = [
@@ -181,6 +183,11 @@ const AdminPanel = ({ isDark = false, onConfigChange, auditEvent = null }) => {
           {/* Settings Sub-Tab: Advice Detectors */}
           {settingsSubTab === 'detectors' && (
             <AdviceDetectorSettings isDark={isDark} onError={handleError} onSuccess={handleSuccess} />
+          )}
+
+          {/* Settings Sub-Tab: API Tokens (Admin only) */}
+          {settingsSubTab === 'tokens' && isAdmin && (
+            <ApiTokensManager isDark={isDark} onError={handleError} onSuccess={handleSuccess} />
           )}
         </div>
       )}

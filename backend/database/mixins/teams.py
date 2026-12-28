@@ -334,6 +334,17 @@ class TeamMixin:
             - namespaces: union of namespaces across all teams
             - tabs: union of tabs across all teams
         """
+        if user.get("is_api_token"):
+            return {
+                "role": "member",
+                "has_team": True,
+                "access_level": user.get("access_level", "read"),
+                "all_namespaces": True,
+                "namespaces": [],
+                "tabs": ["pod_monitoring", "security_scanner", "diagram", "ai_advice"],
+                "teams": [],
+            }
+
         if user.get("role") == "admin":
             return {
                 "role": "admin",
