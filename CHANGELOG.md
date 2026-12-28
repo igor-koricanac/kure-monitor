@@ -5,6 +5,11 @@ All notable changes to Kure Monitor are documented in this file.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.5] - 2026-12-28
+
+Headline changes:
+- **API Access Tokens (`KAN-120`)**: Added GitLab-style personal/automation API tokens (`kure_...`) managed by Admins under **Settings → API Tokens** (`GET/POST/DELETE /api/admin/tokens`). Supports scoped `read` or `write` permissions, optional expiration dates (or no expiration), SHA-256 hashed storage, one-time plaintext reveal on creation, instant revocation, and authentication via `Authorization: Bearer kure_...` or `X-API-Key: kure_...`.
+
 ## [2.6.4] - 2026-12-17
 
 Headline changes:

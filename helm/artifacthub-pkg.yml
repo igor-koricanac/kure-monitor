@@ -1,22 +1,22 @@
-version: 2.6.4
+version: 2.6.5
 name: kure
 category: monitoring-logging
 displayName: Kure - Kubernetes Failure Diagnosis
-createdAt: 2026-11-23T00:00:00Z
+createdAt: 2026-12-28T00:00:00Z
 description: |
   Kubernetes AI observability platform. Instantly detect and debug pod failures (CrashLoopBackOff, ImagePullBackOff, Pending, OOMKilled), proactively scan your entire cluster with the AI Advice engine, visualize workloads with an interactive topology Diagram, and audit your configurations with a built-in Security Scanner.
 license: Apache-2.0
 homeURL: https://kuremonitor.com
-appVersion: "2.6.4"
+appVersion: "2.6.5"
 containersImages:
   - name: agent
-    image: ghcr.io/igor-koricanac/kure-monitor/agent:2.6.4
+    image: ghcr.io/igor-koricanac/kure-monitor/agent:2.6.5
   - name: backend
-    image: ghcr.io/igor-koricanac/kure-monitor/backend:2.6.4
+    image: ghcr.io/igor-koricanac/kure-monitor/backend:2.6.5
   - name: frontend
-    image: ghcr.io/igor-koricanac/kure-monitor/frontend:2.6.4
+    image: ghcr.io/igor-koricanac/kure-monitor/frontend:2.6.5
   - name: security-scanner
-    image: ghcr.io/igor-koricanac/kure-monitor/security-scanner:2.6.4
+    image: ghcr.io/igor-koricanac/kure-monitor/security-scanner:2.6.5
 operator: false
 deprecated: false
 prerelease: false
@@ -42,17 +42,11 @@ provider:
   name: igor-koricanac
 changes:
   - kind: added
-    description: "Multi-Replica Backend HA: PostgreSQL LISTEN/NOTIFY cross-replica WebSocket fanout and LLM config sync with advisory-locked cleanup jobs."
-  - kind: added
-    description: "Admin-Only Audit Log: Full mutation audit trail with live WebSocket streaming, PostgreSQL storage, structured stdout JSON, CSV/JSON export, and configurable retention (auditLog.retentionDays)."
-  - kind: added
-    description: "LLM Reasoning Effort & Proxy URL: Optional reasoning_effort and HTTP/HTTPS proxy_url support for LLM providers."
-  - kind: changed
-    description: "Topology Diagram Redesign: Modern resource cards, Horizontal default layout, orthogonal edges, Find Node jump-to search, Core Only filter, and interactive MiniMap."
+    description: "API Access Tokens (KAN-120): Admin-managed GitLab-style API tokens (kure_...) under Settings -> API Tokens with read/write scopes, optional expiration (or no expiration), SHA-256 hashed storage, one-time plaintext reveal, instant revocation, and Authorization: Bearer / X-API-Key authentication."
 install: |
   helm repo add kure-monitor https://kuremonitor.com/
 
-  helm install kure-monitor kure-monitor/kure --version 2.6.4 \
+  helm install kure-monitor kure-monitor/kure --version 2.6.5 \
     --create-namespace --namespace kure-system \
     --set postgresql.password="$(openssl rand -hex 24)"
 
